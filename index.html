@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BR-FW — Справочник по настройке и сетевой архитектуре (Задание 4)</title>
+  <meta name="description" content="Техническая документация по внедрению и настройке межсетевого экрана BR-FW (ALT Server 11.1, nftables, FRR OSPF) в учебной инфраструктуре.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="burger-btn" class="burger-btn" type="button" aria-label="Открыть меню навигации" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="brand">
+        <span>BR-FW Docs</span>
+        <span class="brand-badge">ПМ.04 · Задание 4</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="#report" class="btn">Отчёт</a>
+      <button id="theme-toggle" class="btn" type="button" aria-label="Переключить тему">🌙 Тёмная тема</button>
+    </div>
+  </header>
+
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Навигация по документации">
+      <div class="sidebar-search">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input id="doc-search" class="search-input" type="search" placeholder="Поиск по странице..." aria-label="Поиск по документации">
+          <button id="search-clear" class="search-clear" type="button" aria-label="Очистить поиск">✕</button>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group">
+          <div class="nav-group-title">Обзор и архитектура</div>
+          <ul class="nav-list">
+            <li><a class="nav-link active" href="#overview">Общие сведения и стенд</a></li>
+            <li><a class="nav-link" href="#topology">Схема топологии сети</a></li>
+            <li><a class="nav-link" href="#addressing">Таблица адресации (Табл. 1)</a></li>
+            <li><a class="nav-link" href="#subnets">Подсети и пулы (Табл. 2)</a></li>
+            <li><a class="nav-link" href="#vm-specs">Ресурсы ВМ (Табл. 6)</a></li>
+            <li><a class="nav-link" href="#traffic-matrix">Матрица доступа к BR-SRV (Табл. 7)</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Пошаговая настройка</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="#step-0-1">0.1. Хост, VLAN 802.1Q, Forwarding</a></li>
+            <li><a class="nav-link" href="#step-0-2">0.2. Интерфейсы etcnet</a></li>
+            <li><a class="nav-link" href="#step-0-3">0.3. Пользователь net_admin и SSH</a></li>
+            <li><a class="nav-link" href="#step-0-4">0.4. Динамическая маршрутизация FRR</a></li>
+            <li><a class="nav-link" href="#step-0-check">0.5. Проверка синтаксиса конфигов</a></li>
+            <li><a class="nav-link" href="#step-nft-init">1. Подготовка /etc/nftables/nftables.nft</a></li>
+            <li><a class="nav-link" href="#step-1">2. Пункт 1: Транзитный трафик</a></li>
+            <li><a class="nav-link" href="#step-2">3. Пункт 2: Входящий трафик к BR-SRV</a></li>
+            <li><a class="nav-link" href="#step-3">4. Пункт 3: Проверка портов</a></li>
+            <li><a class="nav-link" href="#step-4">5. Пункт 4: Доступ к управлению BR-FW</a></li>
+            <li><a class="nav-link" href="#step-5">6. Пункт 5: Журнал и итоговый конфиг</a></li>
+            <li><a class="nav-link" href="#step-6">7. Пункт 6: Итоговая проверка</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Отчётность</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="#report">Готовый отчёт (Pr1_A)</a></li>
+          </ul>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <div class="content">
+
+        <!-- Hero -->
+        <section class="hero">
+          <span class="hero-eyebrow">ПМ.04 · Обеспечение безопасности сетевой инфраструктуры</span>
+          <h1>Настройка межсетевого экрана BR-FW и фильтрации трафика</h1>
+          <p>
+            Полный справочник по развёртыванию узла <code>br-fw.au-team.irpo</code> (ALT Server 11.1) с нуля,
+            настройке маршрутизации OSPF в FRR, декларативной конфигурации <code>/etc/nftables/nftables.nft</code>
+            и проверке синтаксиса и работоспособности инфраструктуры.
+          </p>
+          <div class="meta-grid">
+            <div class="meta-card">
+              <div class="meta-label">Узел</div>
+              <div class="meta-value">br-fw.au-team.irpo</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-label">ОС и стек</div>
+              <div class="meta-value">ALT Server 11.1 / nftables</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-label">Маршрутизация</div>
+              <div class="meta-value">FRR OSPF (Area 0)</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-label">SSH-управление</div>
+              <div class="meta-value">TCP 2027 (net_admin)</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Search Status -->
+        <div id="search-status" class="search-status" role="status">
+          <span id="search-status-text"></span>
+          <button id="search-reset-btn" class="btn" type="button">Сбросить фильтр</button>
+        </div>
+
+        <!-- Section: Overview -->
+        <section id="overview" class="doc-section">
+          <h2><span class="step-badge">Обзор</span> Преднастроенное окружение стенда</h2>
+          <p>
+            Межсетевой экран <strong>BR-FW</strong> размещается в филиале между маршрутизатором <code>br-rtr.au-team.irpo</code>
+            и сервером <code>br-srv.au-team.irpo</code>. Перед началом настройки фильтрации в учебном стенде VirtualBox уже преднастроены:
+          </p>
+          <ul>
+            <li>IP-адреса, маски подсетей, шлюзы по умолчанию, NAT, GRE-туннель (<code>10.10.10.0/30</code>) и динамическая маршрутизация.</li>
+            <li>Учётные записи <code>sshuser</code> на серверах и <code>net_admin</code> на маршрутизаторах с правами <code>sudo</code>; порты SSH на серверах.</li>
+            <li>DHCP-сервер и DNS-сервер (<code>10.0.100.20</code>).</li>
+            <li>Контроллер домена <strong>Samba DC</strong> на <code>BR-SRV</code>, клиент <code>HQ-CLI</code> введён в домен <code>AU-TEAM</code>, создан доменный пользователь <code>hquser1</code>.</li>
+            <li>Веб-приложение <code>testapp</code> на <code>BR-SRV</code> (порт <code>TCP 8080</code>) и <code>Ansible</code> на <code>BR-SRV</code>.</li>
+            <li>Статическая трансляция портов <code>8080</code> и <code>2027</code> на маршрутизаторах.</li>
+          </ul>
+          <div class="callout callout-warning">
+            <div class="callout-title">Исходное состояние BR-FW</div>
+            <p>На начало выполнения Задания 4 правила фильтрации на <code>BR-FW</code> отсутствуют, транзитный трафик не ограничивается.</p>
+          </div>
+        </section>
+
+        <!-- Section: Topology -->
+        <section id="topology" class="doc-section">
+          <h2><span class="step-badge">Схема</span> Топология сети</h2>
+          <p>
+            Схема иллюстрирует взаимодействие центрального офиса (HQ), провайдера (ISP) и филиала (BR),
+            включая сегментацию по VLAN, туннель GRE и сеть управления VirtualBox Host-Only.
+          </p>
+
+          <div class="topology-card">
+            <svg class="topology-svg" viewBox="0 0 940 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Схема сетевой топологии HQ — ISP — BR">
+              <defs>
+                <style>
+                  .node-box { fill: #161b22; stroke: #30363d; stroke-width: 1.5; rx: 8; }
+                  .node-fw { fill: #1b2332; stroke: #58a6ff; stroke-width: 2; rx: 8; }
+                  .node-title { fill: #e6edf3; font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 700; }
+                  .node-sub { fill: #8b949e; font-family: "JetBrains Mono", monospace; font-size: 10px; }
+                  .link-line { stroke: #58a6ff; stroke-width: 2; fill: none; }
+                  .link-gre { stroke: #d29922; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+                  .link-label { fill: #79c0ff; font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600; }
+                  .ip-tag { fill: #7ee787; font-family: "JetBrains Mono", monospace; font-size: 10px; }
+                  .zone-box { fill: none; stroke: #30363d; stroke-width: 1; stroke-dasharray: 4 4; rx: 10; }
+                  .zone-title { fill: #8b949e; font-family: sans-serif; font-size: 11px; font-weight: 700; }
+                </style>
+              </defs>
+
+              <!-- Zones -->
+              <rect class="zone-box" x="12" y="15" width="335" height="395" />
+              <text class="zone-title" x="24" y="34">ЦЕНТРАЛЬНЫЙ ОФИС (HQ)</text>
+
+              <rect class="zone-box" x="365" y="15" width="180" height="190" />
+              <text class="zone-title" x="377" y="34">ПРОВАЙДЕР (ISP)</text>
+
+              <rect class="zone-box" x="565" y="15" width="363" height="395" />
+              <text class="zone-title" x="577" y="34">ФИЛИАЛ (BR) · Зона фильтрации</text>
+
+              <!-- Links -->
+              <line class="link-line" x1="150" y1="100" x2="215" y2="100" />
+              <line class="link-line" x1="275" y1="140" x2="275" y2="290" />
+              <line class="link-line" x1="335" y1="100" x2="395" y2="100" />
+              <line class="link-line" x1="515" y1="100" x2="590" y2="100" />
+              <line class="link-line" x1="720" y1="140" x2="720" y2="210" />
+              <line class="link-line" x1="720" y1="278" x2="720" y2="330" />
+
+              <!-- GRE Tunnel -->
+              <path class="link-gre" d="M 275 62 C 330 22, 595 22, 655 62" />
+              <text x="455" y="45" text-anchor="middle" fill="#d29922" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">GRE Tunnel (10.10.10.0/30) · OSPF Area 0</text>
+
+              <!-- HQ-CLI -->
+              <rect class="node-box" x="25" y="65" width="125" height="68" />
+              <text class="node-title" x="87" y="88" text-anchor="middle">HQ-CLI</text>
+              <text class="node-sub" x="87" y="104" text-anchor="middle">hq-cli.au-team.irpo</text>
+              <text class="ip-tag" x="87" y="121" text-anchor="middle">10.0.200.30/24</text>
+
+              <!-- HQ-RTR -->
+              <rect class="node-box" x="215" y="62" width="120" height="78" />
+              <text class="node-title" x="275" y="85" text-anchor="middle">HQ-RTR</text>
+              <text class="node-sub" x="275" y="101" text-anchor="middle">hq-rtr.au-team.irpo</text>
+              <text class="ip-tag" x="275" y="117" text-anchor="middle">172.16.1.2/28</text>
+              <text class="ip-tag" x="275" y="131" text-anchor="middle">VLAN 100/200/999</text>
+
+              <!-- HQ-SRV -->
+              <rect class="node-box" x="210" y="290" width="130" height="68" />
+              <text class="node-title" x="275" y="313" text-anchor="middle">HQ-SRV</text>
+              <text class="node-sub" x="275" y="329" text-anchor="middle">hq-srv.au-team.irpo</text>
+              <text class="ip-tag" x="275" y="346" text-anchor="middle">10.0.100.20/24</text>
+
+              <!-- ISP -->
+              <rect class="node-box" x="395" y="62" width="120" height="78" />
+              <text class="node-title" x="455" y="85" text-anchor="middle">ISP</text>
+              <text class="node-sub" x="455" y="101" text-anchor="middle">isp.au-team.irpo</text>
+              <text class="ip-tag" x="455" y="117" text-anchor="middle">172.16.1.1/28</text>
+              <text class="ip-tag" x="455" y="131" text-anchor="middle">172.16.2.1/28</text>
+
+              <!-- BR-RTR -->
+              <rect class="node-box" x="590" y="62" width="260" height="78" />
+              <text class="node-title" x="720" y="85" text-anchor="middle">BR-RTR</text>
+              <text class="node-sub" x="720" y="101" text-anchor="middle">br-rtr.au-team.irpo</text>
+              <text class="ip-tag" x="720" y="117" text-anchor="middle">enp0s9: 172.16.2.2/28</text>
+              <text class="ip-tag" x="720" y="131" text-anchor="middle">enp0s10: 10.1.99.1/28</text>
+
+              <!-- BR-FW -->
+              <rect class="node-fw" x="590" y="210" width="260" height="72" />
+              <text class="node-title" x="720" y="232" text-anchor="middle">BR-FW (nftables + FRR)</text>
+              <text class="node-sub" x="720" y="247" text-anchor="middle">br-fw.au-team.irpo · Host-Only: 192.168.56.70</text>
+              <text class="ip-tag" x="720" y="263" text-anchor="middle">enp0s9: 10.1.99.2/28 | enp0s10.100: 10.1.100.17/28</text>
+
+              <!-- BR-SRV -->
+              <rect class="node-box" x="590" y="330" width="260" height="68" />
+              <text class="node-title" x="720" y="352" text-anchor="middle">BR-SRV (Samba DC, testapp, Ansible)</text>
+              <text class="node-sub" x="720" y="368" text-anchor="middle">br-srv.au-team.irpo</text>
+              <text class="ip-tag" x="720" y="384" text-anchor="middle">enp0s9.100: 10.1.100.20/28 (gw 10.1.100.17)</text>
+
+              <!-- Link Labels -->
+              <text class="link-label" x="182" y="92" text-anchor="middle">lab-core</text>
+              <text class="link-label" x="283" y="220">lab-core (VLAN 100)</text>
+              <text class="link-label" x="365" y="92" text-anchor="middle">lab-isp-hq</text>
+              <text class="link-label" x="553" y="92" text-anchor="middle">lab-isp-br</text>
+              <text class="link-label" x="730" y="180">lab-fw-br (10.1.99.0/28)</text>
+              <text class="link-label" x="730" y="310">lab-core-br (VLAN 100 · BR-NET)</text>
+            </svg>
+            <div class="topology-caption">Рисунок 1 — Сетевая архитектура учебного стенда и местоположение BR-FW</div>
+          </div>
+        </section>
+
+        <!-- Section: Addressing -->
+        <section id="addressing" class="doc-section">
+          <h2><span class="step-badge">Табл. 1</span> Таблица адресации устройств</h2>
+          <p>Используйте фильтр ниже, чтобы быстро просмотреть интерфейсы конкретного узла (например, <code>BR-FW</code> или <code>BR-SRV</code>).</p>
+
+          <div id="device-filter" class="table-controls">
+            <button class="filter-pill active" type="button" data-device="all">Все устройства</button>
+            <button class="filter-pill" type="button" data-device="BR-FW">BR-FW</button>
+            <button class="filter-pill" type="button" data-device="BR-RTR">BR-RTR</button>
+            <button class="filter-pill" type="button" data-device="BR-SRV">BR-SRV</button>
+            <button class="filter-pill" type="button" data-device="HQ-RTR">HQ-RTR</button>
+            <button class="filter-pill" type="button" data-device="HQ-SRV">HQ-SRV</button>
+            <button class="filter-pill" type="button" data-device="HQ-CLI">HQ-CLI</button>
+            <button class="filter-pill" type="button" data-device="ISP">ISP</button>
+          </div>
+
+          <div class="table-wrap">
+            <table id="addressing-table">
+              <thead>
+                <tr>
+                  <th>Устройство</th>
+                  <th>Интерфейс</th>
+                  <th>IP-адрес</th>
+                  <th>Маска</th>
+                  <th>Подсеть</th>
+                  <th>Шлюз</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s3</code></td><td>DHCP</td><td>DHCP</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.10</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s9</code></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s9.100</code></td><td><code>10.0.100.1</code></td><td>/24</td><td>10.0.100.0</td><td>—</td></tr>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s9.200</code></td><td><code>10.0.200.1</code></td><td>/24</td><td>10.0.200.0</td><td>—</td></tr>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s9.999</code></td><td><code>10.0.99.1</code></td><td>/24</td><td>10.0.99.0</td><td>—</td></tr>
+                <tr data-device="HQ-RTR"><td><strong>HQ-RTR</strong></td><td><code>enp0s10</code></td><td><code>172.16.1.2</code></td><td>/28</td><td>172.16.1.0</td><td>172.16.1.1</td></tr>
+
+                <tr data-device="HQ-SRV"><td><strong>HQ-SRV</strong></td><td><code>enp0s3</code></td><td>DHCP</td><td>DHCP</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr data-device="HQ-SRV"><td><strong>HQ-SRV</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.20</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr data-device="HQ-SRV"><td><strong>HQ-SRV</strong></td><td><code>enp0s9</code></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr data-device="HQ-SRV"><td><strong>HQ-SRV</strong></td><td><code>enp0s9.100</code></td><td><code>10.0.100.20</code></td><td>/24</td><td>10.0.100.0</td><td>10.0.100.1</td></tr>
+
+                <tr data-device="HQ-CLI"><td><strong>HQ-CLI</strong></td><td><code>enp0s3</code></td><td>DHCP</td><td>DHCP</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr data-device="HQ-CLI"><td><strong>HQ-CLI</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.30</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr data-device="HQ-CLI"><td><strong>HQ-CLI</strong></td><td><code>enp0s9</code></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr data-device="HQ-CLI"><td><strong>HQ-CLI</strong></td><td><code>enp0s9.200</code></td><td><code>10.0.200.30</code></td><td>/24</td><td>10.0.200.0</td><td>10.0.200.1</td></tr>
+
+                <tr data-device="ISP"><td><strong>ISP</strong></td><td><code>enp0s3</code></td><td>DHCP</td><td>DHCP</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr data-device="ISP"><td><strong>ISP</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.40</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr data-device="ISP"><td><strong>ISP</strong></td><td><code>enp0s9</code></td><td><code>172.16.1.1</code></td><td>/28</td><td>172.16.1.0</td><td>—</td></tr>
+                <tr data-device="ISP"><td><strong>ISP</strong></td><td><code>enp0s10</code></td><td><code>172.16.2.1</code></td><td>/28</td><td>172.16.2.0</td><td>—</td></tr>
+
+                <tr data-device="BR-RTR"><td><strong>BR-RTR</strong></td><td><code>enp0s3</code></td><td>DHCP</td><td>DHCP</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr data-device="BR-RTR"><td><strong>BR-RTR</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.50</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr data-device="BR-RTR"><td><strong>BR-RTR</strong></td><td><code>enp0s9</code></td><td><code>172.16.2.2</code></td><td>/28</td><td>172.16.2.0</td><td>172.16.2.1</td></tr>
+                <tr data-device="BR-RTR"><td><strong>BR-RTR</strong></td><td><code>enp0s10</code></td><td><code>10.1.99.1</code></td><td>/28</td><td>10.1.99.0</td><td>—</td></tr>
+
+                <tr data-device="BR-SRV"><td><strong>BR-SRV</strong></td><td><code>enp0s3</code></td><td>DHCP</td><td>DHCP</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr data-device="BR-SRV"><td><strong>BR-SRV</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.60</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr data-device="BR-SRV"><td><strong>BR-SRV</strong></td><td><code>enp0s9</code></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr data-device="BR-SRV"><td><strong>BR-SRV</strong></td><td><code>enp0s9.100</code></td><td><code>10.1.100.20</code></td><td>/28</td><td>10.1.100.16</td><td>10.1.100.17</td></tr>
+
+                <tr class="row-highlight" data-device="BR-FW"><td><strong>BR-FW</strong></td><td><code>enp0s3</code></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr class="row-highlight" data-device="BR-FW"><td><strong>BR-FW</strong></td><td><code>enp0s8</code></td><td><code>192.168.56.70</code></td><td>/24</td><td>192.168.56.0</td><td>—</td></tr>
+                <tr class="row-highlight" data-device="BR-FW"><td><strong>BR-FW</strong></td><td><code>enp0s9</code></td><td><code>10.1.99.2</code></td><td>/28</td><td>10.1.99.0</td><td>10.1.99.1</td></tr>
+                <tr class="row-highlight" data-device="BR-FW"><td><strong>BR-FW</strong></td><td><code>enp0s10</code></td><td>— (trunk)</td><td>—</td><td>—</td><td>—</td></tr>
+                <tr class="row-highlight" data-device="BR-FW"><td><strong>BR-FW</strong></td><td><code>enp0s10.100</code></td><td><code>10.1.100.17</code></td><td>/28</td><td>10.1.100.16</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section: Subnets -->
+        <section id="subnets" class="doc-section">
+          <h2><span class="step-badge">Табл. 2</span> Подсети и пулы адресов</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Сеть</th>
+                  <th>Адрес подсети</th>
+                  <th>Пул адресов / VLAN</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>NAT</td><td>DHCP</td><td>DHCP</td></tr>
+                <tr><td>Host-Only</td><td><code>192.168.56.0/24</code></td><td>192.168.56.2 – 192.168.56.254</td></tr>
+                <tr><td>VLAN 100 HQ</td><td><code>10.0.100.0/24</code></td><td>10.0.100.2 – 10.0.100.254</td></tr>
+                <tr><td>VLAN 200 HQ (CLI-NET)</td><td><code>10.0.200.0/24</code></td><td>10.0.200.2 – 10.0.200.254</td></tr>
+                <tr><td>VLAN 999 HQ</td><td><code>10.0.99.0/24</code></td><td>10.0.99.2 – 10.0.99.254</td></tr>
+                <tr><td>lab-core</td><td>—</td><td>VLAN 100 / 200 / 999</td></tr>
+                <tr><td>lab-isp-hq</td><td><code>172.16.1.0/28</code></td><td>172.16.1.2 – 172.16.1.14</td></tr>
+                <tr><td>lab-isp-br</td><td><code>172.16.2.0/28</code></td><td>172.16.2.2 – 172.16.2.14</td></tr>
+                <tr><td>lab-fw-br</td><td><code>10.1.99.0/28</code></td><td>10.1.99.2 – 10.1.99.14</td></tr>
+                <tr><td>lab-core-br</td><td>—</td><td>VLAN 100</td></tr>
+                <tr><td>VLAN 100 BR (BR-NET)</td><td><code>10.1.100.16/28</code></td><td>10.1.100.18 – 10.1.100.30</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section: VM Specs -->
+        <section id="vm-specs" class="doc-section">
+          <h2><span class="step-badge">Табл. 6</span> Системные требования виртуальных машин</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ВМ</th>
+                  <th>ОЗУ</th>
+                  <th>CPU</th>
+                  <th>Диск</th>
+                  <th>Операционная система</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>ISP</strong></td><td>1 Гб</td><td>1 ядро</td><td>5 Гб</td><td>Серверная ОС на базе Linux</td></tr>
+                <tr><td><strong>BR-FW</strong></td><td>1 Гб (Linux) / 4 Гб (Ideco)</td><td>1 ядро (Linux) / 4 (Ideco)</td><td>5 Гб (Linux) / 15 Гб (Ideco)</td><td>ALT Server 11.1 / Ideco NGFW / VipNet xFirewall</td></tr>
+                <tr><td><strong>HQ-RTR</strong></td><td>1 Гб (Linux) / 4 Гб (EcoRouter)</td><td>1 ядро (Linux) / 4 (EcoRouter)</td><td>10 Гб</td><td>Серверная ОС на базе Linux / ОС EcoRouter</td></tr>
+                <tr><td><strong>BR-RTR</strong></td><td>1 Гб (Linux) / 4 Гб (EcoRouter)</td><td>1 ядро (Linux) / 4 (EcoRouter)</td><td>10 Гб</td><td>Серверная ОС на базе Linux / ОС EcoRouter</td></tr>
+                <tr><td><strong>HQ-SRV</strong></td><td>2 Гб</td><td>1 ядро</td><td>10 Гб</td><td>Серверная ОС на базе Linux</td></tr>
+                <tr><td><strong>BR-SRV</strong></td><td>2 Гб</td><td>1 ядро</td><td>10 Гб</td><td>Серверная ОС на базе Linux</td></tr>
+                <tr><td><strong>HQ-CLI</strong></td><td>2 Гб</td><td>2 ядра</td><td>15 Гб</td><td>ОС на базе Linux с графической оболочкой</td></tr>
+                <tr><td><strong>Итого</strong></td><td><strong>10 Гб (Linux) / 19 Гб</strong></td><td><strong>8 ядер (Linux) / 17</strong></td><td><strong>75 Гб</strong></td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section: Traffic Matrix -->
+        <section id="traffic-matrix" class="doc-section">
+          <h2><span class="step-badge">Табл. 7</span> Регламент входящего трафика к BR-SRV (10.1.100.20)</h2>
+          <p>Все остальные порты и протоколы (включая <code>TCP 22</code>, <code>TCP 80</code>, <code>TCP 3306</code>) должны быть заблокированы политикой по умолчанию.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Назначение</th>
+                  <th>Протокол и порт</th>
+                  <th>Разрешённый источник</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>SSH-управление сервером</td>
+                  <td><code>TCP 2027</code></td>
+                  <td>Любой</td>
+                </tr>
+                <tr>
+                  <td>Веб-приложение <code>testapp</code></td>
+                  <td><code>TCP 8080</code></td>
+                  <td>Любой</td>
+                </tr>
+                <tr>
+                  <td>Проверка доступности</td>
+                  <td><code>ICMP echo-request</code></td>
+                  <td>Любой</td>
+                </tr>
+                <tr>
+                  <td>Доменные службы Samba DC</td>
+                  <td><code>TCP/UDP 53, 88, 135, 389, 445, 464</code>;<br><code>TCP 636, 3268, 3269, 49152–65535</code></td>
+                  <td>Только <code>CLI-NET</code> (<code>10.0.200.0/24</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section: 0.1 -->
+        <section id="step-0-1" class="doc-section">
+          <h2><span class="step-badge">0.1</span> Имя хоста, часовой пояс, 802.1Q и IPv4 forwarding</h2>
+          <p>Базовая подготовка операционной системы ALT Server 11.1 на узле <code>BR-FW</code>.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · bash (root)</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Имя хоста и часовой пояс
+hostnamectl set-hostname br-fw.au-team.irpo
+timedatectl set-timezone Europe/Moscow
+
+# Включение модуля VLAN 802.1Q и добавление в автозагрузку
+modprobe 8021q
+echo 8021q >> /etc/modules
+
+# Включение маршрутизации IPv4
+printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-forward.conf
+sysctl --system</code></pre>
+          </div>
+          <div class="callout callout-warning">
+            <div class="callout-title">Нюанс ALT Server / etcnet</div>
+            <p>
+              Как показала практика (Рисунок 2–3 отчёта), в ALT Server параметр <code>net.ipv4.ip_forward</code> может сбрасываться
+              конфигурацией <code>etcnet</code>. После перезапуска сети проверьте значение командой <code>sysctl net.ipv4.ip_forward</code> —
+              если оно равно <code>0</code>, установите <code>net.ipv4.ip_forward = 1</code> в файле <code>/etc/net/sysctl.conf</code>.
+            </p>
+          </div>
+        </section>
+
+        <!-- Section: 0.2 -->
+        <section id="step-0-2" class="doc-section">
+          <h2><span class="step-badge">0.2</span> Настройка сетевых интерфейсов через etcnet</h2>
+          <p>Конфигурация интерфейсов управления (<code>enp0s8</code>), стыка с <code>BR-RTR</code> (<code>enp0s9</code>) и VLAN 100 в сторону <code>BR-SRV</code> (<code>enp0s10.100</code>).</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · /etc/net/ifaces/</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Host-Only интерфейс (enp0s8)
+mkdir -p /etc/net/ifaces/enp0s8
+cat > /etc/net/ifaces/enp0s8/options <<'EOF'
+TYPE=eth
+BOOTPROTO=static
+CONFIG_IPV4=yes
+DISABLED=no
+ONBOOT=yes
+EOF
+echo "192.168.56.70/24" > /etc/net/ifaces/enp0s8/ipv4address
+
+# Интерфейс в сторону BR-RTR (enp0s9, lab-fw-br)
+mkdir -p /etc/net/ifaces/enp0s9
+cat > /etc/net/ifaces/enp0s9/options <<'EOF'
+TYPE=eth
+BOOTPROTO=static
+CONFIG_IPV4=yes
+DISABLED=no
+ONBOOT=yes
+EOF
+echo "10.1.99.2/28" > /etc/net/ifaces/enp0s9/ipv4address
+echo "default via 10.1.99.1" > /etc/net/ifaces/enp0s9/ipv4route
+cat > /etc/net/ifaces/enp0s9/resolv.conf <<'EOF'
+search au-team.irpo
+nameserver 10.0.100.20
+nameserver 77.88.8.8
+EOF
+
+# Физический trunk-интерфейс в сторону BR-SRV (enp0s10, lab-core-br)
+mkdir -p /etc/net/ifaces/enp0s10
+cat > /etc/net/ifaces/enp0s10/options <<'EOF'
+TYPE=eth
+BOOTPROTO=static
+CONFIG_IPV4=yes
+DISABLED=no
+ONBOOT=yes
+EOF
+
+# Подинтерфейс VLAN 100 в сторону BR-SRV (enp0s10.100)
+mkdir -p /etc/net/ifaces/enp0s10.100
+cat > /etc/net/ifaces/enp0s10.100/options <<'EOF'
+TYPE=vlan
+HOST=enp0s10
+VID=100
+BOOTPROTO=static
+ONBOOT=yes
+EOF
+echo "10.1.100.17/28" > /etc/net/ifaces/enp0s10.100/ipv4address
+
+# Применение сетевых настроек и проверка
+systemctl restart network
+ip -4 a
+ip route</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: 0.3 -->
+        <section id="step-0-3" class="doc-section">
+          <h2><span class="step-badge">0.3</span> Пользователь net_admin, sudo и OpenSSH (порт 2027)</h2>
+          <p>Создание администратора <code>net_admin</code>, выдача прав <code>sudo</code> группе <code>wheel</code> и усиление конфигурации SSH.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · bash</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Создание администратора и настройка sudo для wheel
+useradd -m -G wheel net_admin
+passwd net_admin
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+chmod 440 /etc/sudoers.d/wheel
+
+# Баннер и конфигурация OpenSSH
+echo 'Authorized access only' > /etc/openssh/banner
+sed -i -E \
+  -e 's/^#?Port .*/Port 2027/' \
+  -e 's/^#?PermitRootLogin .*/PermitRootLogin no/' \
+  -e 's/^#?MaxAuthTries .*/MaxAuthTries 2/' \
+  -e 's|^#?Banner .*|Banner /etc/openssh/banner|' \
+  /etc/openssh/sshd_config
+
+# Проверка синтаксиса OpenSSH перед перезапуском
+sshd -t
+systemctl enable --now sshd
+systemctl restart sshd</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: 0.4 -->
+        <section id="step-0-4" class="doc-section">
+          <h2><span class="step-badge">0.4</span> Установка и настройка FRR (OSPF между BR-FW и BR-RTR)</h2>
+          <p>Настройка динамической маршрутизации OSPF в <code>area 0</code>. Интерфейс <code>enp0s10.100</code> переводится в пассивный режим, чтобы анонсировать подсеть <code>BR-NET</code> без отправки OSPF-пакетов в сторону сервера <code>BR-SRV</code>.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · FRR / vtysh</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Установка FRR и включение демона ospfd
+apt-get update && apt-get install -y frr
+sed -i 's/^ospfd=no/ospfd=yes/' /etc/frr/daemons
+systemctl enable --now frr
+
+# Настройка OSPF в area 0
+vtysh <<'EOF'
+configure terminal
+router ospf
+ ospf router-id 10.1.99.2
+ network 10.1.99.0/28 area 0
+ network 10.1.100.16/28 area 0
+ passive-interface enp0s10.100
+exit
+end
+write memory
+EOF
+
+systemctl restart frr
+vtysh -c "show ip ospf neighbor"</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: 0.5 Syntax checks -->
+        <section id="step-0-check" class="doc-section">
+          <h2><span class="step-badge">0.5</span> Проверка синтаксиса конфигурационных файлов</h2>
+          <p>Перед переходом к настройке <code>nftables</code> убедитесь, что все базовые конфигурационные файлы не содержат синтаксических ошибок.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Проверка синтаксиса базовых конфигов</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Проверка синтаксиса конфигурации OpenSSH (/etc/openssh/sshd_config)
+sshd -t
+
+# Проверка синтаксиса файла sudoers (/etc/sudoers.d/wheel)
+visudo -c -f /etc/sudoers.d/wheel
+
+# Проверка параметров sysctl и IPv4 forwarding
+sysctl --system
+sysctl net.ipv4.ip_forward
+
+# Проверка синтаксиса и текущей конфигурации FRR (/etc/frr/frr.conf)
+vtysh -b -n
+vtysh -c "show running-config"
+systemctl status frr --no-pager</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: nft init -->
+        <section id="step-nft-init" class="doc-section">
+          <h2><span class="step-badge">Старт</span> Подготовка файла конфигурации /etc/nftables/nftables.nft</h2>
+          <p>
+            Все настройки фильтрации добавляются прямым вписыванием строчек в конфигурационный файл <code>/etc/nftables/nftables.nft</code>.
+            Создайте каталог и базовый каркас таблицы <code>inet filter</code>, затем проверьте синтаксис.
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Создание /etc/nftables/nftables.nft</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">mkdir -p /etc/nftables
+cat > /etc/nftables/nftables.nft <<'EOF'
+#!/usr/sbin/nft -f
+
+flush ruleset
+
+table inet filter {
+    # Сюда вписываются цепочки input, forward и output
+}
+EOF
+chmod 644 /etc/nftables/nftables.nft
+
+# Проверка синтаксиса конфигурационного файла
+nft -c -f /etc/nftables/nftables.nft</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: Step 1 -->
+        <section id="step-1" class="doc-section">
+          <h2><span class="step-badge">Пункт 1</span> Фильтрация транзитного трафика (цепочка forward)</h2>
+          <ul>
+            <li>Политика по умолчанию для транзитного трафика (<code>forward</code>) — <code>drop</code> («запретить»).</li>
+            <li>Ответный трафик установленных и связанных соединений (<code>established,related</code>) разрешён.</li>
+            <li>Некорректные пакеты (<code>invalid</code>) немедленно отбрасываются.</li>
+            <li>Соединения, инициированные из <code>BR-NET</code> (<code>10.1.100.16/28</code> через <code>enp0s10.100</code>) наружу, разрешены.</li>
+          </ul>
+          <p>Откройте <code>/etc/nftables/nftables.nft</code> и впишите блок <code>chain forward</code> внутрь <code>table inet filter { ... }</code>:</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>/etc/nftables/nftables.nft · Секция chain forward</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        # Разрешение ответного трафика установленных и связанных соединений
+        ct state established,related accept
+        ct state invalid drop
+
+        # Разрешение исходящих соединений из BR-NET наружу
+        iifname "enp0s10.100" ip saddr 10.1.100.16/28 accept
+    }</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Проверка синтаксиса и применение</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">nft -c -f /etc/nftables/nftables.nft && nft -f /etc/nftables/nftables.nft</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: Step 2 -->
+        <section id="step-2" class="doc-section">
+          <h2><span class="step-badge">Пункт 2</span> Разрешение входящего трафика к BR-SRV (Таблица 7)</h2>
+          <p>
+            Впишите следующие строки внутрь <code>chain forward</code> в файле <code>/etc/nftables/nftables.nft</code> —
+            они разрешают к <code>BR-SRV</code> (<code>10.1.100.20</code>) строго протоколы и порты из Таблицы 7:
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>/etc/nftables/nftables.nft · Строки внутри chain forward</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">        # 1. SSH (TCP 2027) — источник любой
+        ip daddr 10.1.100.20 tcp dport 2027 accept
+
+        # 2. Веб-приложение testapp (TCP 8080) — источник любой
+        ip daddr 10.1.100.20 tcp dport 8080 accept
+
+        # 3. Проверка доступности (ICMP echo-request) — источник любой
+        ip daddr 10.1.100.20 icmp type echo-request accept
+
+        # 4. Доменные службы Samba DC — источник только CLI-NET (10.0.200.0/24)
+        ip saddr 10.0.200.0/24 ip daddr 10.1.100.20 tcp dport { 53, 88, 135, 389, 445, 464, 636, 3268, 3269, 49152-65535 } accept
+        ip saddr 10.0.200.0/24 ip daddr 10.1.100.20 udp dport { 53, 88, 135, 389, 445, 464 } accept</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Проверка синтаксиса и применение</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">nft -c -f /etc/nftables/nftables.nft && nft -f /etc/nftables/nftables.nft</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: Step 3 -->
+        <section id="step-3" class="doc-section">
+          <h2><span class="step-badge">Пункт 3</span> Запрет остального трафика и проверка портов</h2>
+          <p>
+            Весь остальной входящий транзитный трафик к <code>BR-SRV</code> (включая стандартный <code>TCP 22</code>, <code>80</code>, <code>3306</code>)
+            отбрасывается политикой <code>policy drop</code> цепочки <code>forward</code>.
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>HQ-CLI / BR-RTR · Проверка портов</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Должно работать (разрешено Таблицей 7):
+ping -c 3 10.1.100.20
+curl -I http://10.1.100.20:8080
+nc -zv -w 3 10.1.100.20 2027
+
+# Должно быть заблокировано (таймаут / отказ):
+nc -zv -w 3 10.1.100.20 22
+nc -zv -w 3 10.1.100.20 80
+nc -zv -w 3 10.1.100.20 3306</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>Ожидаемый результат проверки (Рисунок 9 отчёта)</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="output">Connection to 10.1.100.20 2027 port [tcp/*] succeeded!
+nc: connect to 10.1.100.20 port 22 (tcp) failed: Connection refused
+nc: connect to 10.1.100.20 port 80 (tcp) failed: Connection refused
+nc: connect to 10.1.100.20 port 3306 (tcp) failed: Connection refused</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: Step 4 -->
+        <section id="step-4" class="doc-section">
+          <h2><span class="step-badge">Пункт 4</span> Ограничение доступа к управлению BR-FW</h2>
+          <p>
+            Подключение к <code>BR-FW</code> по SSH (<code>22</code>, <code>2027</code>) и через веб-интерфейс (<code>80</code>, <code>443</code>, <code>8080</code>, <code>9090</code>)
+            разрешено <strong>только</strong> с сервера <code>BR-SRV</code> (<code>10.1.100.20</code>). При этом сохранён протокол <code>OSPF</code> для соседства с <code>BR-RTR</code>.
+            Впишите цепочки <code>input</code> и <code>output</code> в файл <code>/etc/nftables/nftables.nft</code>:
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>/etc/nftables/nftables.nft · Секции chain input и chain output</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Базовые разрешения для локального интерфейса и установленных соединений
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # Разрешение OSPF между BR-FW и BR-RTR
+        ip protocol ospf accept
+
+        # Разрешение служебного ICMP
+        ip protocol icmp icmp type { echo-request, echo-reply, destination-unreachable, time-exceeded } accept
+
+        # Управление BR-FW (SSH и Web) разрешено ТОЛЬКО с сервера BR-SRV (10.1.100.20)
+        ip saddr 10.1.100.20 tcp dport { 22, 2027, 80, 443, 8080, 9090 } accept
+
+        # Опционально: доступ по SSH с хостового ПК (VirtualBox Host-Only 192.168.56.1)
+        ip saddr 192.168.56.1 tcp dport { 22, 2027 } accept
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }</code></pre>
+          </div>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Проверка синтаксиса и применение</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">nft -c -f /etc/nftables/nftables.nft && nft -f /etc/nftables/nftables.nft</code></pre>
+          </div>
+          <div class="callout callout-warning">
+            <div class="callout-title">Важно при работе через VirtualBox Host-Only</div>
+            <p>
+              Если вы администрируете ВМ по SSH с хостового ПК (<code>192.168.56.1</code>), убедитесь, что строка для <code>192.168.56.1</code>
+              вписана в <code>chain input</code> до применения файла. Для строгой сдачи задания подключайтесь к <code>BR-FW</code> с <code>BR-SRV</code>:
+              <code>ssh -p 2027 net_admin@10.1.100.17</code>.
+            </p>
+          </div>
+        </section>
+
+        <!-- Section: Step 5 -->
+        <section id="step-5" class="doc-section">
+          <h2><span class="step-badge">Пункт 5</span> Журналирование (BR-FW-DROP), итоговый конфиг и проверка синтаксиса</h2>
+          <p>
+            Впишите строки логирования <code>log prefix "BR-FW-DROP: " counter drop</code> в конец цепочек <code>input</code> и <code>forward</code>
+            в файле <code>/etc/nftables/nftables.nft</code>. Ниже приведён полный готовый файл конфигурации, который можно записать целиком.
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Полная запись /etc/nftables/nftables.nft</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">cat > /etc/nftables/nftables.nft <<'EOF'
+#!/usr/sbin/nft -f
+
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # OSPF между BR-FW и BR-RTR
+        ip protocol ospf accept
+
+        # Служебный ICMP
+        ip protocol icmp icmp type { echo-request, echo-reply, destination-unreachable, time-exceeded } accept
+
+        # Управление BR-FW (SSH и Web) только с BR-SRV (10.1.100.20)
+        ip saddr 10.1.100.20 tcp dport { 22, 2027, 80, 443, 8080, 9090 } accept
+
+        # Доступ по SSH с хостового ПК VirtualBox Host-Only (опционально)
+        ip saddr 192.168.56.1 tcp dport { 22, 2027 } accept
+
+        # Журналирование отброшенных пакетов
+        log prefix "BR-FW-DROP: " counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+
+        # Исходящие соединения из BR-NET наружу
+        iifname "enp0s10.100" ip saddr 10.1.100.16/28 accept
+
+        # Входящий трафик к BR-SRV (10.1.100.20) по Таблице 7
+        ip daddr 10.1.100.20 tcp dport 2027 accept
+        ip daddr 10.1.100.20 tcp dport 8080 accept
+        ip daddr 10.1.100.20 icmp type echo-request accept
+
+        # Доменные службы Samba DC только из CLI-NET (10.0.200.0/24)
+        ip saddr 10.0.200.0/24 ip daddr 10.1.100.20 tcp dport { 53, 88, 135, 389, 445, 464, 636, 3268, 3269, 49152-65535 } accept
+        ip saddr 10.0.200.0/24 ip daddr 10.1.100.20 udp dport { 53, 88, 135, 389, 445, 464 } accept
+
+        # Журналирование отброшенных пакетов
+        log prefix "BR-FW-DROP: " counter drop
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}
+EOF
+chmod 644 /etc/nftables/nftables.nft</code></pre>
+          </div>
+
+          <h3>Проверка синтаксиса, запуск службы и проверка активных правил</h3>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Проверка синтаксиса и запуск nftables</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># Проверка синтаксиса файла конфигурации без применения
+nft -c -f /etc/nftables/nftables.nft
+
+# Включение автозапуска и применение конфигурации
+systemctl enable --now nftables
+systemctl restart nftables
+systemctl status nftables --no-pager
+
+# Просмотр фактически загруженных правил в ядре
+nft list ruleset</code></pre>
+          </div>
+
+          <h3>Просмотр записей журнала</h3>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW · Просмотр логов ядра</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash">journalctl -k | grep "BR-FW-DROP" | tail -n 10
+# или:
+dmesg | grep "BR-FW-DROP" | tail -n 10</code></pre>
+          </div>
+        </section>
+
+        <!-- Section: Step 6 -->
+        <section id="step-6" class="doc-section">
+          <h2><span class="step-badge">Пункт 6</span> Итоговая проверка работоспособности</h2>
+          <p>После применения всех правил фильтрации необходимо убедиться в сохранности ключевых сервисов инфраструктуры.</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-lang"><span class="code-dot"></span><span>BR-FW / HQ-CLI / BR-SRV · Итоговые тесты</span></div>
+              <button class="copy-btn" type="button">Копировать</button>
+            </div>
+            <pre class="code-pre"><code data-lang="bash"># 1. На BR-FW (и BR-RTR): проверка соседства OSPF
+vtysh -c "show ip ospf neighbor"
+vtysh -c "show ip route ospf"
+
+# 2. На HQ-CLI: проверка доменной аутентификации (Samba DC на BR-SRV)
+wbinfo -u
+id 'AU-TEAM\hquser1'
+su - 'AU-TEAM\hquser1'
+
+# 3. На BR-SRV: проверка ответа pong в Ansible
+ansible all -m ping</code></pre>
+          </div>
+
+          <h3>Чек-лист приёмки Задания 4</h3>
+          <ul class="checklist">
+            <li><input type="checkbox" id="chk1"><label for="chk1">Синтаксис <code>/etc/nftables/nftables.nft</code> проверен командой <code>nft -c -f /etc/nftables/nftables.nft</code> без ошибок.</label></li>
+            <li><input type="checkbox" id="chk2"><label for="chk2">Соседство OSPF между <code>BR-FW</code> (<code>10.1.99.2</code>) и <code>BR-RTR</code> (<code>10.1.99.1</code>) в состоянии <code>Full</code>.</label></li>
+            <li><input type="checkbox" id="chk3"><label for="chk3">К <code>BR-SRV</code> доступны только <code>TCP 2027</code>, <code>TCP 8080</code>, <code>ICMP</code> и порты Samba DC из <code>10.0.200.0/24</code>.</label></li>
+            <li><input type="checkbox" id="chk4"><label for="chk4">Порты <code>22</code>, <code>80</code>, <code>3306</code> к <code>BR-SRV</code> заблокированы.</label></li>
+            <li><input type="checkbox" id="chk5"><label for="chk5">Управление <code>BR-FW</code> разрешено только с <code>BR-SRV</code> (<code>10.1.100.20</code>).</label></li>
+            <li><input type="checkbox" id="chk6"><label for="chk6">В <code>journalctl -k</code> фиксируются записи с префиксом <code>BR-FW-DROP:</code>.</label></li>
+            <li><input type="checkbox" id="chk7"><label for="chk7">На <code>HQ-CLI</code> работает вход доменного пользователя <code>AU-TEAM\hquser1</code>, а с <code>BR-SRV</code> проходит <code>ansible all -m ping</code>.</label></li>
+          </ul>
+        </section>
+
+        <!-- Section: Report -->
+        <section id="report" class="doc-section">
+          <h2><span class="step-badge">Отчёт</span> Готовый отчёт по практике (Pr1_A)</h2>
+          <p>
+            Оригинальный отчёт оформлен по итогам учебной практики по ПМ.04 «Обеспечение безопасности сетевой инфраструктуры»
+            (НовГУ, Политехнический колледж, группа 3982, студент Панков С. А., преподаватель Андреев И. А., 2026 г.).
+          </p>
+
+          <div class="report-card">
+            <div class="report-toolbar">
+              <div class="report-tabs" role="tablist">
+                <button class="tab-btn active" type="button" data-report-tab="pdf">PDF-просмотр</button>
+                <button class="tab-btn" type="button" data-report-tab="html">HTML-версия отчёта</button>
+              </div>
+              <div class="report-actions">
+                <a id="download-pdf-btn" class="btn btn-primary" href="#report" download="Pr1_A.pdf">⬇ Скачать PDF</a>
+              </div>
+            </div>
+
+            <div id="report-pdf-view" class="pdf-frame-wrap">
+              <iframe id="report-pdf-frame" class="pdf-frame" src="about:blank" title="Предпросмотр отчёта">
+                <p>Ваш браузер не поддерживает встроенный просмотр PDF. Используйте кнопку «HTML-версия отчёта» выше.</p>
+              </iframe>
+            </div>
+
+            <div id="report-html-view" class="report-html-view">
+              <div class="report-title-page">
+                <p>Министерство науки и высшего образования РФ<br>
+                ФГБОУ ВО «Новгородский государственный университет имени Ярослава Мудрого»<br>
+                Политехнический институт · Политехнический колледж</p>
+                <h4>ОТЧЁТ по учебной практике по ПМ.04<br>«Обеспечение безопасности сетевой инфраструктуры»</h4>
+                <p>Выполнил студент группы 3982: <strong>Панков С. А.</strong><br>
+                Принял преподаватель: <strong>Андреев И. А.</strong><br>
+                Великий Новгород, 2026 г.</p>
+              </div>
+
+              <h3>Содержание отчёта</h3>
+              <ol>
+                <li>Подготовка сети, схема сети и сетевая документация (стр. 3–5)</li>
+                <li>Предварительные настройки <code>br-fw</code>: сеть, <code>ip_forward</code>, <code>net_admin</code>, OpenSSH, FRR (стр. 6–8)</li>
+                <li>Настройка фильтрации трафика на межсетевом экране BR-FW (стр. 9)</li>
+                <li>Настройка разрешения на входящий трафик к BR-SRV по Таблице 3 / 7 (стр. 9)</li>
+                <li>Проверка доступности портов (стр. 10)</li>
+                <li>Ограничение доступа к управлению межсетевым экраном BR-FW (стр. 11)</li>
+                <li>Настройка журналирования отброшенных пакетов <code>BR-FW-DROP</code> (стр. 11)</li>
+                <li>Проверка сохранения работоспособности: OSPF на BR-FW и BR-RTR, Samba DC на HQ-CLI, Ansible на BR-SRV (стр. 12–13)</li>
+                <li>Вывод (стр. 14)</li>
+              </ol>
+
+              <div class="callout callout-success">
+                <div class="callout-title">Вывод из отчёта</div>
+                <p>
+                  В ходе практики в инфраструктуру учебного стенда VirtualBox между маршрутизатором филиала <code>br-rtr.au-team.irpo</code>
+                  и сервером <code>br-srv.au-team.irpo</code> внедрён и настроен межсетевой экран <code>br-fw.au-team.irpo</code> на базе ALT Server 11.1.
+                  Настроена маршрутизация IPv4, динамическая маршрутизация OSPF (area 0) с <code>br-rtr</code> и фильтрация трафика средствами <code>nftables</code>:
+                  установлена политика по умолчанию <code>drop</code> для транзитного трафика, разрешены установленные соединения, исходящий трафик из <code>BR-NET</code>
+                  и входящие подключения к <code>br-srv</code> строго по установленному таблицей регламенту. Доступ к управлению <code>br-fw</code> по SSH и веб-интерфейсу
+                  ограничен сервером <code>br-srv</code>, настроено журналирование отброшенных пакетов с префиксом <code>BR-FW-DROP</code>.
+                  Проведённые проверки подтвердили блокировку неразрешённых портов, сохранность соседства OSPF, корректную работу доменной аутентификации на <code>hq-cli</code>
+                  и прохождение <code>ansible all -m ping</code> с <code>br-srv</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <span>Документация BR-FW · Готово к публикации на GitHub Pages</span>
+          <span>ALT Server 11.1 · nftables · FRR OSPF</span>
+        </footer>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/r_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
